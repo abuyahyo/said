@@ -1,4 +1,4 @@
-// «Kunning so‘zi» rasmlarini yaratadi: worker/words.js → kun/<hash>.jpg (1080×1080)
+// «Kun so‘zi» rasmlarini yaratadi: worker/words.js → kun/v2-<hash>.jpg (1080×1080)
 // Fayl nomi so‘z qatorining SHA-256 xeshidan olinadi (worker ham xuddi shunday hisoblaydi),
 // shuning uchun so‘z o‘zgarsa eski rasm ishlatilmaydi — bot matnli postga qaytadi.
 // Ishga tushirish:  PLAYWRIGHT=/yo‘l/playwright/index.mjs node tools/word-cards/render.mjs [--only N] [--force]
@@ -10,7 +10,9 @@ const words = (await import(pathToFileURL(path.join(root, "worker/words.js")).hr
 const out = path.join(root, "kun"); fs.mkdirSync(out, { recursive: true });
 const args = process.argv.slice(2); const force = args.includes("--force");
 const onlyIdx = args.includes("--only") ? Number(args[args.indexOf("--only") + 1]) : null;
-const hash = (w) => crypto.createHash("sha256").update(JSON.stringify(w)).digest("hex").slice(0, 12);
+// Dizayn versiyasi worker.js dagi CARD_VERSION bilan bir xil bo‘lishi shart
+const CARD_VERSION = "v2";
+const hash = (w) => CARD_VERSION + "-" + crypto.createHash("sha256").update(JSON.stringify(w)).digest("hex").slice(0, 12);
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const page = await browser.newPage({ viewport: { width: 1080, height: 1080 } });
 await page.goto(pathToFileURL(path.join(here, "template.html")).href);

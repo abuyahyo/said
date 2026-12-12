@@ -105,10 +105,10 @@ async function handleTelegram(request, env) {
   if (String(m.chat.id) === String(env.CHAT_ID) && /^\/soz(_kanal)?\b/.test(text)) {
     if (/^\/soz_kanal/.test(text)) {
       const j = await postWord(env, new Date(), true);
-      await tg(env, "sendMessage", { chat_id: m.chat.id, text: j.ok ? "✅ Bugungi so‘z kanalga yuborildi." : "❌ Yuborilmadi: " + (j.description || "javob yo‘q") });
+      await tg(env, "sendMessage", { chat_id: m.chat.id, text: j.ok ? "✅ Navbatdagi so‘z kanalga yuborildi." : "❌ Yuborilmadi: " + (j.description || "javob yo‘q") });
     } else {
       await sendWord(env, m.chat.id, WORDS[wordIndex(new Date())]);
-      await tg(env, "sendMessage", { chat_id: m.chat.id, text: "Bu bugungi post ko‘rinishi. Kanalga hozir yuborish: /soz_kanal" });
+      await tg(env, "sendMessage", { chat_id: m.chat.id, text: "Bu navbatdagi «Kun so‘zi» posti (dushanba, chorshanba, juma chiqadi). Kanalga hozir yuborish: /soz_kanal" });
     }
     return new Response("ok");
   }
@@ -121,29 +121,54 @@ async function handleTelegram(request, env) {
   return new Response("ok");
 }
 
-// ===== Kunning so‘zi: har kuni ertalab kanalga bitta arabcha so‘z (cron 03:17 UTC = 08:17 Toshkent) =====
+// ===== Kun so‘zi: dushanba, chorshanba va juma ertalab kanalga bitta arabcha so‘z (cron 03:17 UTC = 08:17 Toshkent) =====
 const CHANNEL_DEFAULT = "@saidacademy";
 
-// Toshkent sanasi bo‘yicha kun raqami (UTC+5): har kuni keyingi so‘z, ro‘yxat tugasa boshidan
+// Toshkent sanasi (UTC+5) bo‘yicha kun raqami (1970-01-01 = 0)
+function tashkentDay(now) {
+  return Math.floor((now.getTime() + 5 * 3600000) / 86400000);
+}
+// Hafta kuni: 0 = yakshanba, 1 = dushanba ... 6 = shanba
+function weekday(day) {
+  return ((day + 4) % 7 + 7) % 7;
+}
+// So‘z yuboriladigan kunlar: dushanba, chorshanba, juma
+const WORD_DAYS = [1, 3, 5];
+function isWordDay(now) {
+  return WORD_DAYS.indexOf(weekday(tashkentDay(now))) !== -1;
+}
+// Navbatdagi so‘z raqami. Faqat so‘z kunlari sanaladi, shuning uchun hech bir so‘z tashlab ketilmaydi.
+// Boshqa kunlarda keyingi so‘z kuniga tegishli so‘z qaytadi (/soz buyrug‘i uchun).
+// Hisob 2026-12-14 (dushanba) dan boshlanadi va eski har kungi ro‘yxat to‘xtagan joydan davom etadi.
+const START_DAY = 20801;  // 2026-12-14, Toshkent sanasi
+const START_WORD = 115;   // shu kuni chiqadigan so‘z (0 dan sanaladi)
+function wordSlot(day) {
+  const week = Math.floor((day + 3) / 7); // dushanbadan boshlanuvchi hafta raqami
+  const pos = [3, 0, 1, 1, 2, 2, 3][weekday(day)]; // yak, du, se, chor, pay, ju, sha
+  return week * 3 + pos;
+}
 function wordIndex(now) {
-  const day = Math.floor((now.getTime() + 5 * 3600000) / 86400000);
-  return ((day % WORDS.length) + WORDS.length) % WORDS.length;
+  const n = WORDS.length;
+  const i = wordSlot(tashkentDay(now)) - wordSlot(START_DAY) + START_WORD;
+  return ((i % n) + n) % n;
 }
 function wordPost(w) {
-  return "📖 <b>Kunning so‘zi</b>\n\n" +
+  return "📖 <b>Kun so‘zi</b>\n\n" +
     "<b>" + w[0] + "</b>\n" +
     "<i>" + w[1] + "</i> — " + w[2] + "\n\n" +
     "Misol: " + w[3] + "\n" + w[4] + "\n\n" +
-    "#kunning_sozi · <a href=\"" + SITE + "?ref=telegram\">saidacademy.uz</a>";
+    "#kun_sozi · <a href=\"" + SITE + "?ref=telegram\">saidacademy.uz</a>";
 }
-// Rasm nomi: so‘z qatorining SHA-256 xeshi (tools/word-cards/render.mjs bilan bir xil)
+// Rasm nomi: dizayn versiyasi + so‘z qatorining SHA-256 xeshi (tools/word-cards/render.mjs bilan bir xil).
+// Dizayn o‘zgarsa versiya oshiriladi: yangi nom Telegram eski rasmni keshdan ko‘rsatib qolmasligi uchun.
+const CARD_VERSION = "v2";
 async function wordImage(w) {
-  return SITE + "kun/" + (await sha256hex(JSON.stringify(w))).slice(0, 12) + ".jpg";
+  return SITE + "kun/" + CARD_VERSION + "-" + (await sha256hex(JSON.stringify(w))).slice(0, 12) + ".jpg";
 }
 function wordCaption(w) {
-  return "📖 <b>Kunning so‘zi:</b> " + w[0] + " — <i>" + w[1] + "</i> — " + w[2] + "\n\n" +
+  return "📖 <b>Kun so‘zi:</b> " + w[0] + " — <i>" + w[1] + "</i> — " + w[2] + "\n\n" +
     w[3] + "\n" + w[4] + "\n\n" +
-    "#kunning_sozi · <a href=\"" + SITE + "?ref=telegram\">saidacademy.uz</a>";
+    "#kun_sozi · <a href=\"" + SITE + "?ref=telegram\">saidacademy.uz</a>";
 }
 // Avval rasm bilan; rasm topilmasa yoki Telegram rad etsa — matnli post
 async function sendWord(env, chat, w) {
@@ -156,7 +181,7 @@ async function postWord(env, now, quiet) {
   const chat = (env.CHANNEL || CHANNEL_DEFAULT).trim();
   const j = await sendWord(env, chat, w);
   if (!j.ok && env.CHAT_ID && !quiet) {
-    await tg(env, "sendMessage", { chat_id: env.CHAT_ID, text: "⚠️ «Kunning so‘zi» kanalga yuborilmadi (" + chat + "): " + (j.description || "javob yo‘q") + "\n\nBot kanalda admin bo‘lishi va «Xabar joylash» huquqiga ega bo‘lishi kerak." });
+    await tg(env, "sendMessage", { chat_id: env.CHAT_ID, text: "⚠️ «Kun so‘zi» kanalga yuborilmadi (" + chat + "): " + (j.description || "javob yo‘q") + "\n\nBot kanalda admin bo‘lishi va «Xabar joylash» huquqiga ega bo‘lishi kerak." });
   }
   return j;
 }
@@ -182,7 +207,12 @@ async function handleError(request, env, cors) {
 
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(postWord(env, new Date(event.scheduledTime || Date.now())));
+    const now = new Date(event.scheduledTime || Date.now());
+    if (isWordDay(now)) {
+      ctx.waitUntil(postWord(env, now));
+    }
+    // Seshanba, payshanba, shanba, yakshanba: hozircha hech narsa yuborilmaydi.
+    // Yangi rubrika qo‘shilganda shu yerga yoziladi.
     // Har kuni webhook'ni qayta tasdiqlaymiz (deploy URL o‘zgarsa ham ishlayversin)
     await tg(env, "setWebhook", { url: (env.WORKER_URL || "https://said-form.saidacademy2025.workers.dev").replace(/\/$/, "") + "/tg", secret_token: await webhookSecret(env), allowed_updates: ["message", "callback_query"] });
   },

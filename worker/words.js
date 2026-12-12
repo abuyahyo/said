@@ -1,4 +1,4 @@
-// «Kunning so‘zi» ro‘yxati: [arabcha, o‘qilishi, tarjima, misol (arabcha), misol tarjimasi]
+// «Kun so‘zi» ro‘yxati: [arabcha, o‘qilishi, tarjima, misol (arabcha), misol tarjimasi, misol o‘qilishi (ixtiyoriy)]
 // Har kuni navbatdagisi kanalga chiqadi (Toshkent sanasi bo‘yicha), ro‘yxat tugasa boshidan.
 export default [
   ["كِتَابٌ", "kitāb", "kitob", "هٰذَا كِتَابٌ مُفِيدٌ.", "Bu foydali kitob."],

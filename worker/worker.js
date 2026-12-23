@@ -153,7 +153,7 @@ function wordIndex(now) {
   return ((i % n) + n) % n;
 }
 function wordPost(w) {
-  return "📖 <b>Kun so‘zi</b>\n\n" +
+  return "📖 <b>Kun sōzi</b>\n\n" +
     "<b>" + w[0] + "</b>\n" +
     "<i>" + w[1] + "</i> — " + w[2] + "\n\n" +
     "Misol: " + w[3] + "\n" + w[4] + "\n\n" +
@@ -161,12 +161,12 @@ function wordPost(w) {
 }
 // Rasm nomi: dizayn versiyasi + so‘z qatorining SHA-256 xeshi (tools/word-cards/render.mjs bilan bir xil).
 // Dizayn o‘zgarsa versiya oshiriladi: yangi nom Telegram eski rasmni keshdan ko‘rsatib qolmasligi uchun.
-const CARD_VERSION = "v2";
+const CARD_VERSION = "v3";
 async function wordImage(w) {
   return SITE + "kun/" + CARD_VERSION + "-" + (await sha256hex(JSON.stringify(w))).slice(0, 12) + ".jpg";
 }
 function wordCaption(w) {
-  return "📖 <b>Kun so‘zi:</b> " + w[0] + " — <i>" + w[1] + "</i> — " + w[2] + "\n\n" +
+  return "📖 <b>Kun sōzi:</b> " + w[0] + " — <i>" + w[1] + "</i> — " + w[2] + "\n\n" +
     w[3] + "\n" + w[4] + "\n\n" +
     "#kun_sozi · <a href=\"" + SITE + "?ref=telegram\">saidacademy.uz</a>";
 }
